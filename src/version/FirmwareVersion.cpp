@@ -44,7 +44,7 @@
     bool left_side_spec_changes = false;
     bool right_side_spec_changes = false;
 
-    char FirmwareVersion::device_name[16] = {0};
+    ble_device_name_t FirmwareVersion::device_name = {0};
     bool conf_set = false;
 
     struct Configuration{
@@ -77,7 +77,7 @@ result_t FirmwareVersion::init()
     result = kbdif_initialize();
     EXIT_IF_ERR( result, "kbdif_initialize failed" );
 
-    result = ConfigManager.config_item_request( ConfigManager::CFG_ITEM_TYPE_DEVICE_SPEC, (const void **)&p_device_spec );
+    result = ConfigManager.config_item_request( (const void **)&p_device_spec, sizeof( device_spec_t ) );
     EXIT_IF_ERR( result, "ConfigManager.config_item_request failed" );
 
     // because we have two specification structures.
@@ -119,7 +119,7 @@ result_t FirmwareVersion::init()
                         //NRF_LOG_DEBUG("saving specifications left side");
                         cfgmem_keyscanner_spec_left_save( &keyscanner_spec );
                         configuration.configuration_receive_left = true;
-                        BleManager.set_bt_name_from_specifications(get_specification(&keyscanner_spec));
+                        BleManager.device_name_local_set(get_specification(&keyscanner_spec));
                         left_side_spec_changes = true;
                     }
                 }
@@ -158,7 +158,7 @@ result_t FirmwareVersion::init()
                         //NRF_LOG_DEBUG("saving specifications right side");
                         cfgmem_keyscanner_spec_right_save( &keyscanner_spec );
                         configuration.configuration_receive_right = true;
-                        BleManager.set_bt_name_from_specifications(get_specification(&keyscanner_spec));
+                        BleManager.device_name_local_set(get_specification(&keyscanner_spec));
                         right_side_spec_changes = true;
                     }
                 }
@@ -194,15 +194,15 @@ result_t FirmwareVersion::init()
     /*Depending on which specification side we receive, we set the BT name.
      * It's not necessary to get the two sides to set the BT with one side is sufficient. */
     if (configuration.configuration_receive_left&& !conf_set){
-        BleManager.set_bt_name_from_specifications(get_specification(&p_device_spec->ks_left));
+        BleManager.device_name_local_set(get_specification(&p_device_spec->ks_left));
         conf_set = true;
     }
     else if (configuration.configuration_receive_right && !conf_set){
-        BleManager.set_bt_name_from_specifications(get_specification(&p_device_spec->ks_right));
+        BleManager.device_name_local_set(get_specification(&p_device_spec->ks_right));
     }
     else {
-        const char *device_name = "Dygma";
-        BleManager.set_bt_name_from_specifications(device_name);
+        const ble_device_name_t device_name = { "Dygma" };
+        BleManager.device_name_local_set( &device_name );
     }
 
 _EXIT:
@@ -245,7 +245,7 @@ uint64_t FirmwareVersion::rebuild_64Bit_rf_gateway_id(const Packet &packet)
     return rf_gateway_chip_id_received;
 }
 
-const char *FirmwareVersion::get_specification(const keyscanner_spec_t * p_keyscanner_spec)
+const ble_device_name_t * FirmwareVersion::get_specification(const keyscanner_spec_t * p_keyscanner_spec)
 {
 
     const char *config_prefix = (static_cast<Device>(p_keyscanner_spec->configuration) == Device::ANSI) ? "-A" :
@@ -253,9 +253,9 @@ const char *FirmwareVersion::get_specification(const keyscanner_spec_t * p_keysc
 
     const char *connection_type = (static_cast<Device>(p_keyscanner_spec->connection) == Device::Wired) ? "Wired" : "Wless";
 
-    snprintf(FirmwareVersion::device_name, sizeof(FirmwareVersion::device_name), "Raise2-%s%s", connection_type, config_prefix);
+    snprintf(FirmwareVersion::device_name.name, sizeof(FirmwareVersion::device_name), "Raise2-%s%s", connection_type, config_prefix);
 
-    return device_name;
+    return &device_name;
 }
 
 bool FirmwareVersion::are_specifications_diferences( Communications_protocol::Packet  const &packet_check , bool side)
@@ -286,18 +286,18 @@ bool FirmwareVersion::are_specifications_diferences( Communications_protocol::Pa
     }
     if (chip_id_diferences)
     {
-        NRF_LOG_DEBUG("Chip id is not the same" );
+        //NRF_LOG_DEBUG("Chip id is not the same" );
     }
 
-    NRF_LOG_DEBUG(" connection Memory: %i , Receive: %i ", p_keyscanner_spec->connection, connection );
-    NRF_LOG_DEBUG(" configuration Memory: %i , Receive: %i ", p_keyscanner_spec->configuration, configuration);
+    //NRF_LOG_DEBUG(" connection Memory: %i , Receive: %i ", p_keyscanner_spec->connection, connection );
+    //NRF_LOG_DEBUG(" configuration Memory: %i , Receive: %i ", p_keyscanner_spec->configuration, configuration);
 
     if (   connection != p_keyscanner_spec->connection
            || configuration != p_keyscanner_spec->configuration || chip_id_diferences){
-        NRF_LOG_DEBUG("Specifications are different from stored in memory");
+        //NRF_LOG_DEBUG("Specifications are different from stored in memory");
         return true;
     }
-    NRF_LOG_DEBUG("Same specifications");
+    //NRF_LOG_DEBUG("Same specifications");
     return false;
 }
 
@@ -363,7 +363,7 @@ void FirmwareVersion::send_layout()
 {
     Device layout;
     String layout_str;
-    NRF_LOG_DEBUG("read request: sides.layout");
+    //NRF_LOG_DEBUG("read request: sides.layout");
 
     layout = get_layout();
 
@@ -523,7 +523,7 @@ kbdapi_event_result_t FirmwareVersion::kbdif_command_event_cb( void * p_instance
     /*********************** FW VERSION ***********************/
     if (strcmp(p_command, "version") == 0)
     {
-        NRF_LOG_DEBUG("read request: version");
+        //NRF_LOG_DEBUG("read request: version");
 
         char cstr[70];
         strcpy(cstr, RAISE2_FW_VERSION);
@@ -536,7 +536,7 @@ kbdapi_event_result_t FirmwareVersion::kbdif_command_event_cb( void * p_instance
     {
         if (::Focus.isEOL())
         {
-            NRF_LOG_DEBUG("read request: sides.layout");
+            //NRF_LOG_DEBUG("read request: sides.layout");
             check_and_send_specifications(LAYOUT);
         }
         return KBDAPI_EVENT_RESULT_CONSUMED;
@@ -546,7 +546,7 @@ kbdapi_event_result_t FirmwareVersion::kbdif_command_event_cb( void * p_instance
     {
         if (::Focus.isEOL())
         {
-            NRF_LOG_DEBUG("read request: sides.info.wireless");
+            //NRF_LOG_DEBUG("read request: sides.info.wireless");
             check_and_send_specifications(CONNECTION_TYPE);
         }
         return KBDAPI_EVENT_RESULT_CONSUMED;
@@ -556,7 +556,7 @@ kbdapi_event_result_t FirmwareVersion::kbdif_command_event_cb( void * p_instance
     {
         if (::Focus.isEOL())
         {
-            NRF_LOG_DEBUG("read request: sides.info.device_name.left");
+            //NRF_LOG_DEBUG("read request: sides.info.device_name.left");
             check_and_send_specifications(HARDWARE_NAME);
         }
         return KBDAPI_EVENT_RESULT_CONSUMED;
@@ -567,7 +567,7 @@ kbdapi_event_result_t FirmwareVersion::kbdif_command_event_cb( void * p_instance
     {
         if (::Focus.isEOL())
         {
-            NRF_LOG_DEBUG("read request: sides.info.chip_id.left");
+            //NRF_LOG_DEBUG("read request: sides.info.chip_id.left");
             check_and_send_specifications(CHIP_ID_LEFT);
         }
         return KBDAPI_EVENT_RESULT_CONSUMED;
@@ -577,7 +577,7 @@ kbdapi_event_result_t FirmwareVersion::kbdif_command_event_cb( void * p_instance
     {
         if (::Focus.isEOL())
         {
-            NRF_LOG_DEBUG("read request: hardware.chip_id.right_rf");
+            //NRF_LOG_DEBUG("read request: hardware.chip_id.right_rf");
             check_and_send_specifications(CHIP_ID_LEFT_RF);
         }
         return KBDAPI_EVENT_RESULT_CONSUMED;
@@ -588,7 +588,7 @@ kbdapi_event_result_t FirmwareVersion::kbdif_command_event_cb( void * p_instance
     {
         if (::Focus.isEOL())
         {
-            NRF_LOG_DEBUG("read request: sides.info.chip_id.right");
+            //NRF_LOG_DEBUG("read request: sides.info.chip_id.right");
             check_and_send_specifications(CHIP_ID_RIGHT);
             return KBDAPI_EVENT_RESULT_CONSUMED;
         }
@@ -598,7 +598,7 @@ kbdapi_event_result_t FirmwareVersion::kbdif_command_event_cb( void * p_instance
     {
         if (::Focus.isEOL())
         {
-            NRF_LOG_DEBUG("read request: hardware.chip_id.right_rf");
+            //NRF_LOG_DEBUG("read request: hardware.chip_id.right_rf");
             check_and_send_specifications(CHIP_ID_RIGHT_RF);
         }
         return KBDAPI_EVENT_RESULT_CONSUMED;

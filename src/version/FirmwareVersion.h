@@ -19,6 +19,7 @@
 #pragma once
 
 #include "Arduino.h"
+#include "ble_types.h"
 #include "Communications_protocol.h"
 #include "kbd_if.h"
 
@@ -41,7 +42,7 @@ class FirmwareVersion
     String get_right_side_chip_id();
     uint64_t get_right_side_rf_chip_id();
 
-    static char device_name[16];
+    static ble_device_name_t device_name;
 
     enum class Device{
         Defy,
@@ -110,7 +111,7 @@ class FirmwareVersion
 
     static bool check_specifications_in_memory();
 
-    static const char* get_specification(const keyscanner_spec_t * p_keyscanner_spec);
+    static const ble_device_name_t * get_specification(const keyscanner_spec_t * p_keyscanner_spec);
 
     static bool hardware_info_requested;
     static bool memory_specifications_empty;
